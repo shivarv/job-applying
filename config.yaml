@@ -69,3 +69,9 @@ roles:
     resume: shiva-internship-swe.pdf
     keywords: [software, developer, sde, swe, engineer*, engineering, backend, frontend, full stack, platform]
 default_role: agentic-ai
+
+# Nightly run
+apply:
+  mode: dry_run          # dry_run = fill forms + screenshot, never submit. (Real submits come in a later phase.)
+  max_per_night: 15
+  delay_seconds: [20, 60]  # random pause between jobs

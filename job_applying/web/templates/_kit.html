@@ -1,11 +1,28 @@
 {% set base = "/jobs/" ~ j.id %}
-<div class="text-sm space-y-3" id="kit">
+<div class="text-sm space-y-3" id="kit" {% if running %}hx-get="{{ base }}/kit" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   <div class="flex items-center gap-2">
     <h3 class="font-semibold">Apply kit</h3>
     {% if j.tier == "B" and ready %}<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">✓ Ready for nightly auto-apply</span>
     {% elif j.tier == "B" and rows is not none %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Needs your answers below before the night run</span>
     {% elif j.tier == "A" %}<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">You submit this one on {{ j.company }}'s site</span>{% endif %}
   </div>
+
+  {% if j.tier == "B" %}
+  <div class="flex flex-wrap items-center gap-2 p-2 rounded-md bg-slate-50 border">
+    <span class="font-medium">Dry run</span>
+    {% if running %}<span class="animate-pulse text-slate-600">Filling the form in Chrome… (about a minute)</span>
+    {% elif last %}
+      {% set badge = {"ready":"bg-emerald-100 text-emerald-800","needs_answers":"bg-amber-100 text-amber-800","failed":"bg-red-100 text-red-800"}[last.result] %}
+      <span class="px-1.5 py-0.5 rounded {{ badge }}">{{ {"ready":"filled everything","needs_answers":"needs answers","failed":"failed"}[last.result] }}</span>
+      <span class="text-slate-500">{{ last.run_at[:16].replace("T"," ") }} UTC · {{ last.details.filled|length }} fields filled</span>
+      {% if last.screenshot %}<a class="underline" href="/screens/{{ last.screenshot }}" target="_blank">screenshot</a>{% endif %}
+      {% if last.details.errors %}<span class="text-red-700">{{ last.details.errors|join("; ") }}</span>{% endif %}
+    {% else %}<span class="text-slate-500">Not run yet. It runs tonight, or now:</span>{% endif %}
+    {% if not running %}<button class="ml-auto px-3 py-1 rounded-md border bg-white hover:bg-slate-100"
+      hx-post="{{ base }}/dry-run" hx-target="#kit" hx-swap="outerHTML">Dry run now</button>{% endif %}
+    <span class="w-full text-xs text-slate-500">Fills the real form and takes a screenshot. Never submits.</span>
+  </div>
+  {% endif %}
 
   <!-- 1. Resume -->
   <div class="flex flex-wrap items-center gap-2">
@@ -58,10 +75,11 @@
     {% elif form_error %}
       <span class="text-amber-700">{{ form_error }}</span>
     {% elif rows is none %}
-      <span class="text-slate-500">{{ j.source|capitalize }} forms are read in the browser during the first dry run (next phase). New questions will show up here then.</span>
+      <span class="text-slate-500">{{ j.source|capitalize }} forms are read in the browser. Press <b>Dry run now</b> (or wait for tonight) and the questions will show up here.</span>
     {% else %}
+      {% set optional = rows|rejectattr("required")|selectattr("source", "equalto", "missing")|list %}
       <div class="space-y-1.5">
-      {% for r in rows %}
+      {% for r in rows if r.required or r.source != "missing" %}
         <div class="flex flex-wrap gap-2 items-start {% if r.source in ('missing','suggested') and r.required %}bg-amber-50 -mx-1 px-1 rounded{% endif %}">
           <span class="flex-1 min-w-56 {% if r.required %}font-medium{% else %}text-slate-500{% endif %}">{{ r.label }}{% if r.required %} *{% endif %}</span>
           {% if r.source in ("profile", "file", "saved") %}
@@ -88,6 +106,20 @@
         </div>
       {% endfor %}
       </div>
+      {% if optional %}
+      <details class="mt-2"><summary class="cursor-pointer text-slate-500">Optional questions left empty ({{ optional|length }})</summary>
+        {% for r in optional %}
+        <form hx-post="{{ base }}/answer" hx-target="#kit" hx-swap="outerHTML" class="flex flex-wrap gap-2 items-start mt-1">
+          <input type="hidden" name="question" value="{{ r.label }}">
+          <span class="flex-1 min-w-56 text-slate-500">{{ r.label }}</span>
+          {% if r.options %}<select name="answer" class="flex-1 min-w-40 border rounded px-1 py-0.5 bg-white"><option value="">— choose —</option>
+            {% for o in r.options %}<option>{{ o }}</option>{% endfor %}</select>
+          {% else %}<input name="answer" class="flex-1 min-w-40 border rounded px-1 py-0.5">{% endif %}
+          <button class="text-xs px-2 py-0.5 rounded border">Save</button>
+        </form>
+        {% endfor %}
+      </details>
+      {% endif %}
       <p class="text-xs text-slate-500 mt-2">Answers you save are reused for the same question on every other form.
         <button class="underline" hx-post="{{ base }}/refresh-form" hx-target="#kit" hx-swap="outerHTML">Re-read form</button></p>
     {% endif %}

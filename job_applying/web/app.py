@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import answers, cover, db
-from ..config import PROFILE_FIELDS, companies, profile, resumes, resumes_dir, save_profile, settings
+from ..config import PROFILE_FIELDS, chosen_resume, companies, profile, resumes, resumes_dir, save_profile, settings
 
 app = FastAPI(title="Job Applying")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -105,8 +105,7 @@ def _kit(request, job_id, error=None):
     with db.connect() as con:
         job = _job_or_404(con, job_id)
         role = job["role"] or cfg.get("default_role")
-        suggested = roles.get(role, {}).get("resume")
-        job["resume_choice"] = job["resume"] if job["resume"] in files else (suggested if suggested in files else (files[0] if files else None))
+        job["resume_choice"] = chosen_resume(job)
         rows, form_error = None, None
         if job["tier"] == "B":
             try:
@@ -115,11 +114,13 @@ def _kit(request, job_id, error=None):
             except Exception as e:
                 form_error = f"Could not read the form: {e}"[:200]
         bank = answers.all_answers(con)
+        last = db.last_application(con, job_id)
     letter = cover.fill(role, job["company"], cover._clean_title(job["title"]), job["why_company"] or "{why_company}")
     return templates.TemplateResponse(request, "_kit.html", {
         "j": job, "rows": rows, "ready": answers.ready(rows) if rows is not None else None,
         "form_error": form_error, "letter": letter, "template_path": str(cover.template_path(role)),
-        "profile": profile(), "bank": bank, "error": error})
+        "profile": profile(), "bank": bank, "error": error, "last": last,
+        "running": job_id in _dry_runs})
 
 
 @app.get("/jobs/{job_id:path}/kit", response_class=HTMLResponse)
@@ -197,3 +198,44 @@ def settings_answer_delete(key: str = Form(...)):
     with db.connect() as con:
         answers.delete(con, key)
     return RedirectResponse("/settings#answers", status_code=303)
+
+
+# ---------- dry runs ----------
+_dry_runs: set[str] = set()
+
+
+def _dry_run_thread(job_id):
+    from ..apply.browser import dry_run
+    try:
+        dry_run(job_id)
+    except Exception as e:
+        with db.connect() as con:
+            db.save_application(con, {"job_id": job_id, "mode": "dry_run", "result": "failed",
+                                      "errors": [str(e)[:300]], "filled": [], "missing": [], "suggested": []})
+    finally:
+        _dry_runs.discard(job_id)
+
+
+@app.post("/jobs/{job_id:path}/dry-run", response_class=HTMLResponse)
+def start_dry_run(request: Request, job_id: str):
+    if job_id not in _dry_runs:
+        _dry_runs.add(job_id)
+        threading.Thread(target=_dry_run_thread, args=(job_id,), daemon=True).start()
+    return _kit(request, job_id)
+
+
+@app.get("/runs", response_class=HTMLResponse)
+def runs(request: Request):
+    with db.connect() as con:
+        apps = db.list_applications(con)
+        nightly = db.last_nightly(con)
+    return templates.TemplateResponse(request, "runs.html", _ctx(request, status="runs", apps=apps, nightly=nightly))
+
+
+@app.get("/screens/{name}")
+def screenshot(name: str):
+    from ..apply.browser import SHOTS
+    p = SHOTS / name
+    if "/" in name or ".." in name or not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/png")

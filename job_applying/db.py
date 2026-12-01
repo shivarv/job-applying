@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS answers (
   key TEXT PRIMARY KEY,          -- normalized question text
   question TEXT, answer TEXT, updated TEXT
 );
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT, run_at TEXT, mode TEXT, result TEXT,   -- result: ready | needs_answers | failed | submitted
+  screenshot TEXT, details TEXT
+);
+CREATE TABLE IF NOT EXISTS nightly_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, started TEXT, finished TEXT, summary TEXT
+);
 CREATE TABLE IF NOT EXISTS fetch_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started TEXT, finished TEXT, found INTEGER, new INTEGER, errors TEXT
@@ -133,3 +141,32 @@ def drop_stale_new(con, kept_ids: set[str], ok_sources: set[str]) -> int:
 
 def _source_key(r) -> str:
     return r["source"] if r["source"] in ("google", "amazon", "apple", "netflix") else f'{r["source"]}:{r["company"].lower()}'
+
+
+def save_application(con, r: dict):
+    con.execute("INSERT INTO applications (job_id, run_at, mode, result, screenshot, details) VALUES (?,?,?,?,?,?)",
+                (r["job_id"], now(), r["mode"], r["result"], r.get("screenshot"), json.dumps(r)))
+
+
+def last_application(con, job_id: str) -> dict | None:
+    r = con.execute("SELECT * FROM applications WHERE job_id=? ORDER BY id DESC LIMIT 1", (job_id,)).fetchone()
+    if not r:
+        return None
+    r = dict(r); r["details"] = json.loads(r["details"] or "{}")
+    return r
+
+
+def list_applications(con, limit: int = 200) -> list[dict]:
+    rows = []
+    for r in con.execute("SELECT a.*, j.company, j.title, j.url FROM applications a LEFT JOIN jobs j ON j.id=a.job_id"
+                         " ORDER BY a.id DESC LIMIT ?", (limit,)):
+        r = dict(r); r["details"] = json.loads(r["details"] or "{}"); rows.append(r)
+    return rows
+
+
+def last_nightly(con) -> dict | None:
+    r = con.execute("SELECT * FROM nightly_runs ORDER BY id DESC LIMIT 1").fetchone()
+    if not r:
+        return None
+    r = dict(r); r["summary"] = json.loads(r["summary"] or "{}")
+    return r
