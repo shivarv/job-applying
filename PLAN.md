@@ -1,99 +1,95 @@
-# Job Applying: Plan (draft, needs your approval)
+# Job Applying: Plan (v2, needs your approval)
+
+## Your answers
+| Question | Answer |
+|---|---|
+| Job type | **Internships only** (AI / ML) |
+| Location | **Boston and the nearby area** (Cambridge, Waltham, Burlington, ~50 mi), plus internships open to "Remote, US" |
+| Sponsorship | **Not needed.** Forms are answered "No" |
+| Target companies | **FAANG first**, then companies of the same level |
+| Where it runs | **Your Mac** |
+| Claude API | **Not used.** Everything runs without an API key |
+| Repo | Stays public. Code only, no personal data |
 
 ## Goal
-1. **Find** AI engineer jobs every day.
-2. **Store** them in one place with a status.
-3. **Review** them in a web UI. Each job shows the **suggested resume** and the reason. Approve, reject, or change the resume.
-4. **Apply** to approved jobs automatically **every night**, then report what happened.
+1. **Find** AI/ML internships near Boston every day.
+2. **Store** them with a status.
+3. **Review** them in a local web UI that shows the **suggested resume**. Approve, reject, or change the resume.
+4. **Apply** to approved jobs automatically **every night** where that's possible, and report results.
 
-## Flow
-```
-nightly job ─▶ fetch jobs ─▶ filter + score ─▶ DB (status: new)
-                                                   │
-                         you, in the UI ◀──────────┘
-                         approve / reject / pick resume / edit answers
-                                                   │
-nightly job ─▶ apply to "approved" ─▶ applied | failed | needs_manual
-                                                   │
-                         morning summary in the UI (+ optional email)
-```
+## ⚠️ The big catch: FAANG can't be fully auto-applied
+Google, Amazon, Meta, Apple, Microsoft and Netflix all run their **own career sites**, and they:
+- require you to **log in** to apply,
+- use **bot detection and CAPTCHAs**,
+- ban automated applications in their terms of use.
+
+So the plan splits companies into two tiers:
+
+| Tier | Companies | Fetch jobs | Apply |
+|---|---|---|---|
+| **A: FAANG** | Google, Amazon, Meta, Apple, Microsoft, Netflix | ✅ automatically, every night | **Assisted:** the UI gives you a one-click "Open & apply" with the chosen resume file and your saved answers ready to paste. You submit (about 2 min each) |
+| **B: equivalent big tech / AI labs** on Greenhouse, Lever or Ashby (e.g. Stripe, Databricks, Airbnb, OpenAI, Anthropic, Pinterest, Robinhood, plus Boston-area companies) | ✅ automatically | ✅ **fully automatic every night** |
+
+The final company list is checked at build time: every company in `companies.yaml` records which system it uses.
 
 ## 1. Job sources
-Use only legitimate public sources. No scraping of sites that ban bots.
-
-| Source | How | Notes |
-|---|---|---|
-| Greenhouse boards | public JSON API `boards-api.greenhouse.io/v1/boards/<co>/jobs` | Used by most AI startups (Anthropic, Scale, etc.) |
-| Lever boards | `api.lever.co/v0/postings/<co>` | |
-| Ashby boards | `api.ashbyhq.com/posting-api/job-board/<co>` | OpenAI, many newer labs |
-| Optional aggregators | Adzuna API, RemoteOK, HN "Who's Hiring" | Useful for wider coverage |
-| **LinkedIn / Indeed** | **excluded from auto-apply** | Their terms ban automation and they use bot detection. They can be added as "link only" jobs that you apply to yourself |
-
-Seed list: `companies.yaml`, about 100 AI companies to start, and you can edit it.
-
-**Filter:** title matches *AI / ML / LLM / Applied Scientist / GenAI / Machine Learning Engineer*. Location, remote, and intern or full-time come from `config.yaml`. Duplicates are removed by URL plus company and title.
+- **Tier A:** each FAANG careers site has a public job search that its own pages use. One small fetcher per company, filtered to *intern* plus *AI/ML/LLM/data science/research* plus Boston-area or US-remote locations. If a site blocks the fetcher, that company falls back to a "check manually" link.
+- **Tier B:** the public Greenhouse, Lever and Ashby job-board APIs.
+- **Not included:** LinkedIn and Indeed, because their terms ban automation.
+- Duplicates are removed by company plus title plus URL.
 
 ## 2. Storage
-- **SQLite** file in `data/jobs.db`, local and gitignored.
-- Tables: `jobs`, `resumes`, `applications` (attempts, screenshots, errors), `answers` (answer bank you can reuse).
-- Job status: `new → approved | rejected → applying → applied | failed | needs_manual`.
+- **SQLite** file in `data/jobs.db`, gitignored.
+- Tables: `jobs`, `resumes`, `applications` (attempts, screenshots, errors), `answers` (your saved answer bank).
+- Status: `new → approved | rejected → applying → applied | failed | needs_manual`.
 
-## 3. Resume suggestion
-- `resumes/` folder, gitignored. It starts with your `shiva-internship.pdf`, and you add more later.
-- PDF text is extracted once and cached.
-- For each job, Claude (`claude-sonnet-5-5`) scores every resume against the job description and returns `{best_resume, score 0–100, 1–2 line reason}`. If there's no API key, it falls back to keyword overlap.
-- The UI shows the suggestion, and you can override it with a dropdown.
+## 3. Resume suggestion (no AI API)
+- `resumes/` is gitignored and starts with `shiva-internship.pdf`.
+- The text of each resume and each job description is compared with **TF-IDF + keyword overlap**, weighted toward a skills list (Python, PyTorch, LLM, RAG, CV, NLP, etc.).
+- The UI shows `best resume · score · "matched: pytorch, llm, rag…"`, and you can override it.
+- With only one resume, the score shows how well that resume fits the job. Suggestions start to matter once you add more resumes.
 
-## 4. Review UI
-Local web app at `http://localhost:8000`:
-- **Inbox:** new jobs as cards showing title, company, location, posted date, fit score, suggested resume and reason. Buttons are **Approve**, **Reject**, and **Open posting**. Keyboard shortcuts `a` and `r` let you go through them fast.
-- **Approved queue:** the form questions are fetched ahead of time and Claude drafts answers. **You review and edit the answers before the night run.** Nothing gets submitted with answers you haven't seen.
-- **History:** applied, failed, and needs-manual jobs, each with a confirmation screenshot.
-- **Settings:** your profile (name, email, phone, links, work authorization and sponsorship, standard answers) and the filters.
+## 4. Review UI (`http://localhost:8000`)
+- **Inbox:** job cards showing company, tier badge, title, location, posted date, fit score, suggested resume and matched keywords. Buttons are **Approve**, **Reject** and **Open posting**, with keyboard shortcuts `a` and `r`.
+- **Approved:**
+  - Tier B: the form's questions are fetched ahead of time. Questions that match your **answer bank** are filled in, and any new ones are shown for you to answer once. That answer is then saved for future forms. **Nothing is submitted with an unanswered question.**
+  - Tier A: an "Apply checklist" with the posting link, the resume to upload, and copy buttons for your saved answers.
+- **History:** applied, failed and needs-manual jobs, with screenshots.
+- **Settings:** profile (name, email, phone, LinkedIn, GitHub, school, graduation date, work authorization), answer bank, filters.
 
-## 5. Nightly auto-apply
-- **Runs on your Mac** through `launchd` at 1:00 AM (the Mac must be awake or plugged in, and the job can wake it with `pmset`).
-- Uses Playwright in a real browser to fill **Greenhouse, Lever and Ashby** forms: uploads the chosen resume, fills your profile and the answers you approved, submits, and saves a screenshot.
+## 5. Nightly run (your Mac)
+- A `launchd` job runs at 1:00 AM. If the Mac is plugged in, `pmset` can wake it.
+- Step 1: fetch new jobs from both tiers.
+- Step 2: auto-apply to approved **Tier B** jobs with Playwright: uploads the resume, fills the profile and answers, submits, and saves a screenshot.
 - Safety rules:
-  - At most **N applications per night** (default 15), with random delays between them.
-  - **Dry-run mode** (fill but don't submit) stays on for the first nights so you can check the screenshots.
-  - If there's a **CAPTCHA, a login wall, an unknown required question, or an unexpected form**, it does not guess or bypass. It marks the job `needs_manual` and adds the link so you can finish it yourself.
-  - It never applies to a job twice.
-- Morning summary: a page in the UI, with an optional email to you.
+  - At most **15 per night**, with random delays between them.
+  - **Dry-run for the first nights:** it fills the forms but doesn't submit. You check the screenshots, then turn on real submits.
+  - On a CAPTCHA, a login wall, an unknown required question or a changed form, it stops and marks the job `needs_manual` with a link. It never guesses and never bypasses anything.
+  - It never applies to the same job twice.
+- Morning summary page: how many jobs were found, how many applied, and what needs you.
 
 ## 6. Tech stack
-- **Python 3.12**: FastAPI backend, HTMX and Tailwind UI (one app, no separate frontend build).
-- Playwright (Python) for applying, `pypdf` for resume text, Anthropic SDK for scoring and drafting answers.
-- `.env` holds `ANTHROPIC_API_KEY` and is gitignored.
+Python 3.12 · FastAPI + HTMX + Tailwind (one app) · Playwright · pypdf · scikit-learn (TF-IDF) · SQLite. No API keys needed.
 
 ## 7. Repo layout
 ```
 job_applying/
-  sources/      greenhouse.py lever.py ashby.py
-  scoring.py    resume matching
-  appliers/     greenhouse.py lever.py ashby.py
-  web/          FastAPI app + templates
+  sources/   google.py amazon.py meta.py apple.py microsoft.py netflix.py
+             greenhouse.py lever.py ashby.py
+  matching.py
+  appliers/  greenhouse.py lever.py ashby.py
+  web/       FastAPI app + templates
   db.py  config.py
-scripts/nightly.sh  launchd plist
+scripts/  nightly.sh  com.shiva.jobapplying.plist
 companies.yaml  config.yaml  profile.example.yaml
 ```
 
-## 8. Privacy ⚠️
-The repo **`shivarv/job-applying` is PUBLIC**. Only code goes in it. Resumes, `profile.yaml`, the DB, screenshots and `.env` are all gitignored. This is also why it runs locally and not on GitHub Actions, since Actions logs and artifacts on a public repo are visible to everyone. You might want to make the repo private.
+## 8. Privacy
+The repo is public, so only code goes in it. `resumes/`, `profile.yaml`, `data/`, `screenshots/` and `.env` are gitignored.
 
-## 9. Build phases
-1. **Fetch + store + UI inbox**, approve and reject only. *(you can start reviewing after this)*
-2. **Resume scoring + suggestion** in the UI.
-3. **Form pre-fetch + drafted answers** in the approved queue.
-4. **Auto-apply in dry-run**, plus the nightly launchd job.
-5. **Real submits**, once you've checked a few dry runs.
-
-Each phase is its own PR off `main`.
-
-## Questions for you
-1. **Internships, full-time, or both?** Your resume is an internship one.
-2. **Locations:** US-wide, Boston, remote only?
-3. **Work authorization:** do you need sponsorship (for example F-1 / OPT / CPT)? Forms almost always ask this.
-4. **Run locally on your Mac** (recommended) or on a server?
-5. OK to use the **Claude API** (your key, roughly a few cents per day) for scoring and drafting answers?
-6. Make the repo **private**?
+## 9. Build phases (each its own PR off `main`)
+1. **Fetchers (Tier A + B) + DB + Inbox UI** with approve and reject. *(you can start reviewing here)*
+2. **Resume matching** in the UI.
+3. **Profile + answer bank + Tier A apply checklist.**
+4. **Tier B auto-apply in dry-run** + the nightly launchd job.
+5. **Real submits**, once you've checked the dry runs.
