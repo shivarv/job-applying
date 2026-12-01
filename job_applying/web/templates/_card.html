@@ -1,0 +1,47 @@
+<article class="card bg-white rounded-lg border border-slate-200 p-4" data-url="{{ j.url }}">
+  <div class="flex flex-wrap items-start gap-2">
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-2 text-xs mb-1">
+        <span class="font-semibold text-sm text-slate-700">{{ j.company }}</span>
+        {% if j.tier == "A" %}<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">FAANG · you apply</span>
+        {% else %}<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">auto-apply</span>{% endif %}
+        {% if j.loc_match == "boston" %}<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Boston area</span>
+        {% elif j.loc_match == "remote" %}<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">Remote US</span>
+        {% else %}<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">US-wide</span>{% endif %}
+        {% if j.ai_match == "description" %}<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">AI in description</span>{% endif %}
+        {% if j.posted_at %}<span class="text-slate-500">posted {{ j.posted_at }}</span>{% endif %}
+      </div>
+      <a href="{{ j.url }}" target="_blank" rel="noopener" class="font-medium hover:underline">{{ j.title }}</a>
+      <div class="text-sm text-slate-500 truncate">
+        {{ j.locations[:3]|join(" · ") }}{% if j.locations|length > 3 %} +{{ j.locations|length - 3 }} more{% endif %}
+      </div>
+    </div>
+    <div class="flex items-center gap-2 text-sm">
+      {% if resumes %}
+      <select name="resume" class="border rounded-md px-2 py-1.5 bg-white max-w-48"
+              hx-post="/jobs/{{ j.id }}/resume" hx-swap="none" title="Resume to use">
+        {% for r in resumes %}<option {% if r == (j.resume or resumes[0]) %}selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select>
+      {% else %}<span class="text-amber-700">no resumes found</span>{% endif %}
+      {% set target = "closest article" %}
+      {% if j.status != "approved" %}
+      <button data-act="approved" class="px-3 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-500"
+              hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"approved"}' hx-target="{{ target }}" hx-swap="delete swap:200ms">Approve</button>
+      {% endif %}
+      {% if j.status != "rejected" %}
+      <button data-act="rejected" class="px-3 py-1.5 rounded-md border hover:bg-slate-100"
+              hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"rejected"}' hx-target="{{ target }}" hx-swap="delete swap:200ms">Reject</button>
+      {% endif %}
+      {% if j.status != "new" %}
+      <button class="px-3 py-1.5 rounded-md border hover:bg-slate-100"
+              hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"new"}' hx-target="{{ target }}" hx-swap="delete swap:200ms">Back to inbox</button>
+      {% endif %}
+    </div>
+  </div>
+  {% if j.description %}
+  <details class="mt-2 text-sm text-slate-600">
+    <summary class="cursor-pointer text-slate-500">Description</summary>
+    <p class="mt-1 whitespace-pre-line">{{ j.description[:3000] }}{% if j.description|length > 3000 %}…{% endif %}</p>
+  </details>
+  {% endif %}
+</article>

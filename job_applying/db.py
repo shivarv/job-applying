@@ -1,0 +1,100 @@
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from .config import DATA_DIR
+from .sources import Job
+
+DB_PATH = DATA_DIR / "jobs.db"
+STATUSES = ("new", "approved", "rejected", "applying", "applied", "failed", "needs_manual")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY,
+  source TEXT, company TEXT, tier TEXT,
+  title TEXT, locations TEXT, url TEXT, description TEXT,
+  posted_at TEXT, remote INTEGER,
+  ai_match TEXT, loc_match TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  resume TEXT, notes TEXT,
+  first_seen TEXT, last_seen TEXT, status_changed TEXT,
+  extra TEXT
+);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE TABLE IF NOT EXISTS fetch_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started TEXT, finished TEXT, found INTEGER, new INTEGER, errors TEXT
+);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def connect():
+    DATA_DIR.mkdir(exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.executescript(SCHEMA)
+    try:
+        yield con
+        con.commit()
+    finally:
+        con.close()
+
+
+def upsert(con, job: Job, ai_match: str, loc_match: str) -> bool:
+    """Insert or refresh a job. Returns True if it is new. Never touches status/resume."""
+    t = now()
+    cur = con.execute("SELECT 1 FROM jobs WHERE id=?", (job.id,))
+    if cur.fetchone():
+        con.execute(
+            "UPDATE jobs SET title=?, locations=?, url=?, description=?, posted_at=?, remote=?,"
+            " ai_match=?, loc_match=?, last_seen=? WHERE id=?",
+            (job.title, json.dumps(job.locations), job.url, job.description, job.posted_at,
+             int(job.remote), ai_match, loc_match, t, job.id))
+        return False
+    con.execute(
+        "INSERT INTO jobs (id, source, company, tier, title, locations, url, description, posted_at,"
+        " remote, ai_match, loc_match, first_seen, last_seen, status_changed, extra)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (job.id, job.source, job.company, job.tier, job.title, json.dumps(job.locations), job.url,
+         job.description, job.posted_at, int(job.remote), ai_match, loc_match, t, t, t,
+         json.dumps(job.extra)))
+    return True
+
+
+def set_status(con, job_id: str, status: str):
+    if status not in STATUSES:
+        raise ValueError(status)
+    con.execute("UPDATE jobs SET status=?, status_changed=? WHERE id=?", (status, now(), job_id))
+
+
+def list_jobs(con, status: str, tier: str | None = None, company: str | None = None,
+              ai: str | None = None):
+    q = "SELECT * FROM jobs WHERE status=?"
+    args: list = [status]
+    if tier:
+        q += " AND tier=?"; args.append(tier)
+    if company:
+        q += " AND company=?"; args.append(company)
+    if ai:
+        q += " AND ai_match=?"; args.append(ai)
+    q += (" ORDER BY tier, CASE loc_match WHEN 'boston' THEN 0 WHEN 'remote' THEN 1 ELSE 2 END,"
+          " CASE ai_match WHEN 'title' THEN 0 ELSE 1 END, posted_at DESC")
+    rows = [dict(r) for r in con.execute(q, args)]
+    for r in rows:
+        r["locations"] = json.loads(r["locations"] or "[]")
+    return rows
+
+
+def counts(con) -> dict:
+    return {r["status"]: r["n"] for r in con.execute("SELECT status, COUNT(*) n FROM jobs GROUP BY status")}
+
+
+def last_run(con):
+    r = con.execute("SELECT * FROM fetch_runs ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(r) if r else None

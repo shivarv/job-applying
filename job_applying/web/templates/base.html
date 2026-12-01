@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Applying</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.0.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.3/dist/htmx.min.js"></script>
+  <style>
+    .card.focused { outline: 2px solid #6366f1; outline-offset: 2px; }
+    .htmx-swapping { opacity: 0; transition: opacity .2s; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+      <a href="/" class="font-semibold text-lg">Job Applying</a>
+      {% include "_counts.html" %}
+      <div class="ml-auto">{% include "_fetch.html" %}</div>
+    </div>
+  </header>
+  <main class="max-w-5xl mx-auto px-4 py-6">{% block main %}{% endblock %}</main>
+</body>
+</html>
