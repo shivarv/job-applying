@@ -92,7 +92,7 @@ def set_status(con, job_id: str, status: str):
 
 
 def list_jobs(con, status: str, tier: str | None = None, company: str | None = None,
-              ai: str | None = None, role: str | None = None):
+              ai: str | None = None, role: str | None = None, loc: str | None = None):
     q = "SELECT * FROM jobs WHERE status=?"
     args: list = [status]
     if tier:
@@ -103,7 +103,11 @@ def list_jobs(con, status: str, tier: str | None = None, company: str | None = N
         q += " AND ai_match=?"; args.append(ai)
     if role:
         q += " AND role=?"; args.append(role)
-    q += (" ORDER BY tier, CASE loc_match WHEN 'boston' THEN 0 WHEN 'remote' THEN 1 ELSE 2 END,"
+    if loc == "near":
+        q += " AND loc_match IN ('boston', 'remote')"
+    elif loc:
+        q += " AND loc_match=?"; args.append(loc)
+    q += (" ORDER BY CASE loc_match WHEN 'boston' THEN 0 WHEN 'remote' THEN 1 WHEN 'us' THEN 2 ELSE 3 END, tier,"
           " CASE ai_match WHEN 'title' THEN 0 ELSE 1 END, posted_at DESC")
     rows = [dict(r) for r in con.execute(q, args)]
     for r in rows:
@@ -133,8 +137,9 @@ def last_run(con):
 def drop_stale_new(con, kept_ids: set[str], ok_sources: set[str]) -> int:
     """Remove inbox jobs that no longer match (closed posting or filtered out now).
     Only for sources that fetched fine this run, and never for jobs you already acted on."""
-    gone = [r["id"] for r in con.execute("SELECT id, source, company FROM jobs WHERE status='new'")
-            if r["id"] not in kept_ids and _source_key(r) in ok_sources]
+    gone = [r["id"] for r in con.execute("SELECT id, source, company, extra FROM jobs WHERE status='new'")
+            if r["id"] not in kept_ids and _source_key(r) in ok_sources
+            and not json.loads(r["extra"] or "{}").get("added")]   # jobs you added by link stay
     con.executemany("DELETE FROM jobs WHERE id=?", [(i,) for i in gone])
     return len(gone)
 

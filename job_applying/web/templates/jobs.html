@@ -4,8 +4,8 @@
   <input type="hidden" name="status" value="{{ status }}">
   <select name="tier" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
     <option value="">All tiers</option>
-    <option value="A" {% if tier=="A" %}selected{% endif %}>Tier A · FAANG</option>
-    <option value="B" {% if tier=="B" %}selected{% endif %}>Tier B · auto-apply</option>
+    <option value="A" {% if tier=="A" %}selected{% endif %}>You apply (FAANG, Workday, links)</option>
+    <option value="B" {% if tier=="B" %}selected{% endif %}>Auto-apply</option>
   </select>
   <select name="company" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
     <option value="">All companies</option>
@@ -15,6 +15,12 @@
     <option value="">All role types</option>
     {% for r in roles %}<option value="{{ r.key }}" {% if r.key==role %}selected{% endif %}>{{ r.label }}</option>{% endfor %}
   </select>
+  <select name="loc" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
+    <option value="">All US locations</option>
+    <option value="near" {% if loc=="near" %}selected{% endif %}>Boston area + remote</option>
+    <option value="boston" {% if loc=="boston" %}selected{% endif %}>Boston area only</option>
+    <option value="us_other" {% if loc=="us_other" %}selected{% endif %}>Elsewhere in US</option>
+  </select>
   <select name="ai" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
     <option value="">AI in title or description</option>
     <option value="title" {% if ai=="title" %}selected{% endif %}>AI in title only</option>
@@ -22,6 +28,22 @@
   <span class="ml-auto self-center text-slate-500">{{ jobs|length }} jobs · keys: j/k move · a approve · r reject · o open</span>
 </form>
 
+{% if msg %}<div class="mb-3 p-2 rounded-md bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">{{ msg }}</div>{% endif %}
+{% if err %}<div class="mb-3 p-2 rounded-md bg-red-50 border border-red-200 text-sm text-red-800">{{ err }}</div>{% endif %}
+{% if status == "new" %}
+<details class="mb-4 bg-white rounded-lg border p-3 text-sm" {% if err %}open{% endif %}>
+  <summary class="cursor-pointer font-medium">+ Add a job from a link <span class="font-normal text-slate-500">(LinkedIn, a company site…)</span></summary>
+  <form method="post" action="/add" class="mt-2 grid sm:grid-cols-4 gap-2">
+    <input name="url" required placeholder="https://…" class="sm:col-span-4 border rounded-md px-2 py-1.5">
+    <input name="title" placeholder="Job title (needed for LinkedIn)" class="border rounded-md px-2 py-1.5">
+    <input name="company" placeholder="Company (needed for LinkedIn)" class="border rounded-md px-2 py-1.5">
+    <input name="location" placeholder="Location (optional)" class="border rounded-md px-2 py-1.5">
+    <button class="px-3 py-1.5 rounded-md bg-slate-900 text-white">Add to inbox</button>
+  </form>
+  <p class="text-xs text-slate-500 mt-2">Greenhouse, Lever and Ashby links are read automatically and can be auto-applied.
+    For LinkedIn and other sites, type the title and company; you apply to those yourself.</p>
+</details>
+{% endif %}
 {% if status == "new" and manual %}
 <div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm">
   <b>Check manually</b> (these sites block automated search):
