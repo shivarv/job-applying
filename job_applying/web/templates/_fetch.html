@@ -1,0 +1,15 @@
+<div id="fetch" class="flex items-center gap-2 text-sm"
+     {% if fetch.running %}hx-get="/fetch" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if fetch.running %}
+    <span class="animate-pulse text-slate-500">Fetching jobs…</span>
+  {% else %}
+    {% if fetch.result %}
+      <a href="/jobs?status=new" class="text-emerald-700">{{ fetch.result.new }} new · {{ fetch.result.found }} matched
+        {% if fetch.result.errors %}· <span class="text-amber-700">{{ fetch.result.errors|length }} sources failed</span>{% endif %}</a>
+    {% elif last_run %}
+      <span class="text-slate-500">Last fetch {{ last_run.finished[:16].replace("T", " ") }} UTC</span>
+    {% endif %}
+    <button hx-post="/fetch" hx-target="#fetch" hx-swap="outerHTML"
+            class="px-3 py-1.5 rounded-md bg-slate-900 text-white hover:bg-slate-700">Fetch now</button>
+  {% endif %}
+</div>

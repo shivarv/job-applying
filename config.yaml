@@ -1,0 +1,45 @@
+# What counts as a match. Edit freely.
+job_type: internship
+
+# Title must contain one of these (case-insensitive) to count as an internship.
+intern_keywords: [intern, interns, internship, internships, co-op, coop]
+
+# A job is "AI" if its title has one of these, or its description mentions them >= 3 times.
+# Matched as whole words; a trailing * means "starts with".
+ai_keywords: [machine learning, ml, ai, artificial intelligence, deep learning, llm, llms,
+              large language model, generative, genai, nlp, natural language, computer vision,
+              applied scien*, research scien*, data scien*, reinforcement learning, pytorch, agents]
+
+# For "AI in description" matches, the title must still look technical.
+tech_title_keywords: [engineer*, engineering, software, developer, scien*, research*, data, machine, robotics, quantitative]
+
+# Locations kept. "boston" = these places; also keep remote-US and US-wide postings.
+boston_area:
+  - boston
+  - cambridge, ma
+  - cambridge, massachusetts
+  - somerville
+  - waltham
+  - burlington, ma
+  - lexington, ma
+  - woburn
+  - bedford, ma
+  - quincy, ma
+  - needham
+  - newton, ma
+  - watertown
+  - framingham
+  - natick
+  - marlborough
+  - andover, ma
+  - north reading
+  - westborough
+  - worcester
+  - massachusetts
+  - ", ma"
+  - "ma, us"
+keep_remote_us: true
+keep_us_wide: true   # postings listed only as "United States"
+
+# Folder with your resume PDFs (outside the repo, so nothing personal is committed).
+resumes_dir: ~/Desktop/resume

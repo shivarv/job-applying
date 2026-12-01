@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block main %}
+<form method="get" class="flex flex-wrap gap-2 mb-4 text-sm">
+  <input type="hidden" name="status" value="{{ status }}">
+  <select name="tier" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
+    <option value="">All tiers</option>
+    <option value="A" {% if tier=="A" %}selected{% endif %}>Tier A · FAANG</option>
+    <option value="B" {% if tier=="B" %}selected{% endif %}>Tier B · auto-apply</option>
+  </select>
+  <select name="company" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
+    <option value="">All companies</option>
+    {% for c in companies %}<option {% if c==company %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="ai" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
+    <option value="">AI in title or description</option>
+    <option value="title" {% if ai=="title" %}selected{% endif %}>AI in title only</option>
+  </select>
+  <span class="ml-auto self-center text-slate-500">{{ jobs|length }} jobs · keys: j/k move · a approve · r reject · o open</span>
+</form>
+
+{% if status == "new" and manual %}
+<div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm">
+  <b>Check manually</b> (these sites block automated search):
+  {% for m in manual %}<a class="underline ml-2" href="{{ m.url }}" target="_blank" rel="noopener">{{ m.name }} ↗</a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="space-y-3" id="list">
+  {% for j in jobs %}{% include "_card.html" %}{% else %}
+  <p class="text-slate-500 py-12 text-center">Nothing here. {% if status == "new" %}Press <b>Fetch now</b> to look for jobs.{% endif %}</p>
+  {% endfor %}
+</div>
+
+<script>
+  let i = 0;
+  const cards = () => [...document.querySelectorAll('.card')];
+  function focus(n) {
+    const c = cards(); if (!c.length) return;
+    i = Math.max(0, Math.min(n, c.length - 1));
+    c.forEach(x => x.classList.remove('focused'));
+    c[i].classList.add('focused'); c[i].scrollIntoView({block: 'nearest'});
+  }
+  document.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    const c = cards()[i]; if (!c) return;
+    if (e.key === 'j') focus(i + 1);
+    if (e.key === 'k') focus(i - 1);
+    if (e.key === 'a') c.querySelector('[data-act=approved]')?.click();
+    if (e.key === 'r') c.querySelector('[data-act=rejected]')?.click();
+    if (e.key === 'o') window.open(c.dataset.url, '_blank');
+  });
+  document.body.addEventListener('htmx:afterSwap', () => focus(i));
+  focus(0);
+</script>
+{% endblock %}

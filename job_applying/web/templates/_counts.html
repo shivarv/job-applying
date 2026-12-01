@@ -1,0 +1,8 @@
+<nav id="counts" class="flex gap-1 text-sm" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% for s, label in [("new","Inbox"),("approved","Approved"),("rejected","Rejected"),("applied","Applied"),("needs_manual","Needs you")] %}
+  <a href="/jobs?status={{ s }}"
+     class="px-3 py-1.5 rounded-md {% if status == s %}bg-indigo-600 text-white{% else %}hover:bg-slate-100{% endif %}">
+    {{ label }} <span class="opacity-70">{{ counts.get(s, 0) }}</span>
+  </a>
+  {% endfor %}
+</nav>

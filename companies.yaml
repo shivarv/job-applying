@@ -1,0 +1,23 @@
+# Tier A = FAANG (own career sites: found automatically, applied to by you).
+# Tier B = same-level companies on Greenhouse / Lever / Ashby (auto-apply later).
+# Board names below were checked on 2026-11-30.
+
+tier_a:
+  - {name: Google,  source: google}
+  - {name: Amazon,  source: amazon}
+  - {name: Apple,   source: apple}
+  - {name: Netflix, source: netflix}
+
+# Sites that block automated search: shown in the UI as "check manually" links.
+manual:
+  - name: Microsoft
+    url: "https://apply.careers.microsoft.com/careers?domain=microsoft.com&query=machine%20learning%20intern&location=Cambridge%2C%20MA"
+  - name: Meta
+    url: "https://www.metacareers.com/jobs?q=machine%20learning%20intern&offices[0]=Boston%2C%20MA"
+
+tier_b:
+  greenhouse: [stripe, databricks, airbnb, pinterest, robinhood, anthropic, figma, lyft, coinbase,
+               toast, scaleai, datadog, mongodb, cloudflare, twitch, reddit, instacart, nuro, waymo,
+               samsara, brex, duolingo, affirm, gusto]
+  ashby: [openai, ramp, notion, cohere, perplexity, snowflake]
+  lever: [palantir, spotify]
