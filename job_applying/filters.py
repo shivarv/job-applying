@@ -1,6 +1,36 @@
 """Decide whether a job is an AI/ML internship near Boston (or remote/US-wide)."""
 import re
 
+US_STATES = ("alabama alaska arizona arkansas california colorado connecticut delaware florida georgia hawaii idaho "
+             "illinois indiana iowa kansas kentucky louisiana maine maryland massachusetts michigan minnesota "
+             "mississippi missouri montana nebraska nevada ohio oklahoma oregon pennsylvania tennessee texas utah "
+             "vermont virginia wisconsin wyoming").split() + ["new hampshire", "new jersey", "new mexico", "new york",
+             "north carolina", "north dakota", "rhode island", "south carolina", "south dakota", "west virginia",
+             "washington", "district of columbia", "washington d.c", "washington, d.c"]
+US_ABBR = ("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH "
+           "OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC").split()
+US_CITIES = ("seattle", "san francisco", "new york city", "nyc", "mountain view", "sunnyvale", "palo alto", "menlo park",
+             "san jose", "santa clara", "cupertino", "redmond", "bellevue", "kirkland", "austin", "chicago", "los angeles",
+             "san diego", "pittsburgh", "atlanta", "denver", "boulder", "arlington", "herndon", "raleigh", "durham",
+             "portland", "salt lake", "miami", "dallas", "houston", "philadelphia", "detroit", "ann arbor", "madison",
+             "minneapolis", "columbus", "phoenix", "irvine", "redwood city", "foster city", "san mateo", "oakland",
+             "berkeley", "south san francisco", "jersey city", "hillsboro", "folsom", "santa monica", "culver city")
+NOT_US = ("canada", "toronto", "ontario", "vancouver", "montreal", "quebec", "waterloo", ", on,", ", bc,", "mexico city",
+          "united kingdom", "london", "india", "ireland", "dublin", "germany", "poland", "china", "singapore", "japan",
+          "brazil", "israel", "remote (canada)", "emea", "apac")
+_ABBR_RE = re.compile(r"(?:,|\b\w{2},)\s*(" + "|".join(US_ABBR) + r")\b(?!\s*,\s*ca(?:nada)?\b)")
+
+
+def is_us(loc: str) -> bool:
+    l = loc.lower().strip()
+    if any(k in l for k in NOT_US) or re.search(r",\s*on\s*,?\s*ca\b", l):
+        return False
+    if any(k in l for k in ("united states", "usa", "u.s.", ", us", "us,", "us-", "us ")) or l in ("us", "remote, us"):
+        return True
+    if any(st in l for st in US_STATES) or any(c in l for c in US_CITIES):
+        return True
+    return bool(_ABBR_RE.search(loc))
+
 from .config import settings
 from .sources import Job
 
@@ -67,4 +97,6 @@ class Filters:
         if self.cfg.get("keep_us_wide") and any(l.strip() in ("united states", "united states of america", "usa", "us")
                                                 for l in locs):
             return "us"
+        if self.cfg.get("keep_us_any") and any(is_us(l) for l in job.locations):
+            return "us_other"
         return None

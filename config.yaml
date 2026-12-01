@@ -40,12 +40,13 @@ boston_area:
   - "ma, us"
 keep_remote_us: true
 keep_us_wide: true   # postings listed only as "United States"
+keep_us_any: true    # any other US city (shown after Boston-area and remote jobs, tagged "Elsewhere in US")
 
 # Folder with your resume PDFs (outside the repo, so nothing personal is committed).
 resumes_dir: ~/Desktop/resume
 
 # Titles with any of these are skipped (not your target roles).
-exclude_title_keywords: [firmware, embedded, hardware, mechanical, electrical, mba]
+exclude_title_keywords: [firmware, embedded, hardware, mechanical, electrical, mba, asic, silicon, analog, rf, vlsi]
 
 # Degree level. Titles meant only for other levels are hidden
 # (unless the title also mentions your level, e.g. "BS/MS/PhD").

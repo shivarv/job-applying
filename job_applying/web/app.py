@@ -29,12 +29,12 @@ def home():
 
 @app.get("/jobs", response_class=HTMLResponse)
 def jobs(request: Request, status: str = "new", tier: str = "", company: str = "", ai: str = "",
-         role: str = ""):
+         role: str = "", loc: str = "", msg: str = "", err: str = ""):
     cfg = settings()
     roles = {r["key"]: r for r in cfg.get("roles", [])}
     files = resumes()
     with db.connect() as con:
-        rows = db.list_jobs(con, status, tier or None, company or None, ai or None, role or None)
+        rows = db.list_jobs(con, status, tier or None, company or None, ai or None, role or None, loc or None)
         all_companies = [r[0] for r in con.execute("SELECT DISTINCT company FROM jobs ORDER BY company")]
     for r in rows:
         info = roles.get(r["role"] or cfg.get("default_role"), {})
@@ -43,7 +43,7 @@ def jobs(request: Request, status: str = "new", tier: str = "", company: str = "
         r["suggested_resume"] = suggested if suggested in files else (files[0] if files else None)
         r["resume_choice"] = r["resume"] if r["resume"] in files else r["suggested_resume"]
     return templates.TemplateResponse(request, "jobs.html", _ctx(
-        request, jobs=rows, status=status, tier=tier, company=company, ai=ai, role=role,
+        request, jobs=rows, status=status, tier=tier, company=company, ai=ai, role=role, loc=loc, msg=msg, err=err,
         roles=list(roles.values()), companies=all_companies,
         manual=companies().get("manual", []), resumes=files))
 
@@ -239,3 +239,14 @@ def screenshot(name: str):
     if "/" in name or ".." in name or not p.is_file():
         raise HTTPException(404)
     return FileResponse(p, media_type="image/png")
+
+
+@app.post("/add")
+def add_job(url: str = Form(...), title: str = Form(""), company: str = Form(""), location: str = Form("")):
+    from urllib.parse import quote
+    from ..add_link import add
+    try:
+        _, message = add(url, title, company, location)
+        return RedirectResponse(f"/jobs?status=new&msg={quote(message)}", status_code=303)
+    except ValueError as e:
+        return RedirectResponse(f"/jobs?status=new&err={quote(str(e))}", status_code=303)

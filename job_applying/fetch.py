@@ -8,7 +8,7 @@ import httpx
 from . import db
 from .config import companies
 from .filters import Filters
-from .sources import amazon, apple, ashby, google, greenhouse, lever, netflix
+from .sources import amazon, apple, ashby, google, greenhouse, lever, netflix, workday
 
 log = logging.getLogger("fetch")
 TIER_A = {"google": google, "amazon": amazon, "apple": apple, "netflix": netflix}
@@ -22,6 +22,8 @@ async def _gather(filters: Filters):
     async with httpx.AsyncClient(timeout=30, limits=limits, follow_redirects=True) as client:
         for c in cfg.get("tier_a", []):
             tasks[c["name"]] = TIER_A[c["source"]].fetch(client, is_intern=filters.is_intern)
+        for site in cfg.get("workday", []):
+            tasks[f"workday:{site['name'].lower()}"] = workday.fetch(client, site, filters.is_intern)
         for ats, tokens in (cfg.get("tier_b") or {}).items():
             for t in tokens:
                 tasks[f"{ats}:{t}"] = ATS[ats].fetch(client, t, filters.is_intern)
