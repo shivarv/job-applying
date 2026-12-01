@@ -21,5 +21,18 @@ Keys: `j`/`k` move · `a` approve · `r` reject · `o` open posting.
 Each job gets a role type (ML / Agentic AI, Software engineer, Forward-deployed / Solutions) and the
 matching resume is pre-selected as "(suggested)". Change it per job from the dropdown.
 
+## Approved jobs: the apply kit
+Each approved job shows:
+1. **Resume**: the file that will be used.
+2. **Cover letter**: write one "Why this company?" line and the role's template from
+   `~/Desktop/resume/cover-letters/cover-<role>.template.md` becomes a PDF for that job.
+3. **Questions**
+   - *Auto-apply jobs (Greenhouse):* every question on the form, filled from your profile or saved answers.
+     Guesses are marked **suggested** and only count once you press **Confirm**. When all required questions
+     are confirmed the job shows **Ready for nightly auto-apply**.
+   - *FAANG jobs:* your profile and saved answers with **Copy** buttons, a link to apply, and **Mark applied**.
+
+**Settings** holds your profile (`data/profile.yaml`, from `profile.example.yaml`) and all saved answers.
+
 ## Privacy
-This repo is public. Your data stays on your Mac: `data/` (SQLite DB) and your resumes are never committed.
+This repo is public. Your data stays on your Mac: `data/` (database, profile, generated cover letters) and your resumes are never committed.

@@ -2,11 +2,12 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from .. import db
-from ..config import companies, resumes, settings
+from .. import answers, cover, db
+from ..config import PROFILE_FIELDS, companies, profile, resumes, resumes_dir, save_profile, settings
 
 app = FastAPI(title="Job Applying")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -86,3 +87,113 @@ def start_fetch(request: Request):
 @app.get("/fetch", response_class=HTMLResponse)
 def fetch_status(request: Request):
     return templates.TemplateResponse(request, "_fetch.html", _ctx(request))
+
+
+# ---------- apply kit (approved jobs) ----------
+
+def _job_or_404(con, job_id):
+    job = db.get_job(con, job_id)
+    if not job:
+        raise HTTPException(404)
+    return job
+
+
+def _kit(request, job_id, error=None):
+    cfg = settings()
+    roles = {r["key"]: r for r in cfg.get("roles", [])}
+    files = resumes()
+    with db.connect() as con:
+        job = _job_or_404(con, job_id)
+        role = job["role"] or cfg.get("default_role")
+        suggested = roles.get(role, {}).get("resume")
+        job["resume_choice"] = job["resume"] if job["resume"] in files else (suggested if suggested in files else (files[0] if files else None))
+        rows, form_error = None, None
+        if job["tier"] == "B":
+            try:
+                form = answers.load_form(con, job)
+                rows = answers.resolve(con, form, job) if form is not None else None
+            except Exception as e:
+                form_error = f"Could not read the form: {e}"[:200]
+        bank = answers.all_answers(con)
+    letter = cover.fill(role, job["company"], cover._clean_title(job["title"]), job["why_company"] or "{why_company}")
+    return templates.TemplateResponse(request, "_kit.html", {
+        "j": job, "rows": rows, "ready": answers.ready(rows) if rows is not None else None,
+        "form_error": form_error, "letter": letter, "template_path": str(cover.template_path(role)),
+        "profile": profile(), "bank": bank, "error": error})
+
+
+@app.get("/jobs/{job_id:path}/kit", response_class=HTMLResponse)
+def kit(request: Request, job_id: str):
+    return _kit(request, job_id)
+
+
+@app.post("/jobs/{job_id:path}/why", response_class=HTMLResponse)
+def save_why(request: Request, job_id: str, why: str = Form("")):
+    with db.connect() as con:
+        con.execute("UPDATE jobs SET why_company=? WHERE id=?", (why.strip() or None, job_id))
+    return _kit(request, job_id)
+
+
+@app.post("/jobs/{job_id:path}/answer", response_class=HTMLResponse)
+def save_answer(request: Request, job_id: str, question: str = Form(...), answer: str = Form("")):
+    if answer.strip():
+        with db.connect() as con:
+            answers.save(con, question, answer)
+    return _kit(request, job_id)
+
+
+@app.post("/jobs/{job_id:path}/refresh-form", response_class=HTMLResponse)
+def refresh_form(request: Request, job_id: str):
+    with db.connect() as con:
+        con.execute("UPDATE jobs SET form_json=NULL WHERE id=?", (job_id,))
+    return _kit(request, job_id)
+
+
+@app.get("/jobs/{job_id:path}/cover.pdf")
+def cover_pdf(job_id: str):
+    with db.connect() as con:
+        job = _job_or_404(con, job_id)
+    if not job["why_company"]:
+        raise HTTPException(400, "Write the 'Why this company' line first.")
+    path = cover.render(job)
+    return FileResponse(path, media_type="application/pdf",
+                        filename=f"cover-letter-{job['company'].lower()}.pdf",
+                        content_disposition_type="inline")
+
+
+@app.get("/files/resume/{name}")
+def resume_file(name: str):
+    if name not in resumes():
+        raise HTTPException(404)
+    return FileResponse(resumes_dir() / name, media_type="application/pdf", content_disposition_type="inline")
+
+
+# ---------- settings ----------
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, saved: str = ""):
+    with db.connect() as con:
+        bank = answers.all_answers(con)
+    return templates.TemplateResponse(request, "settings.html", _ctx(
+        request, status="settings", profile=profile(), fields=PROFILE_FIELDS, bank=bank, saved=saved))
+
+
+@app.post("/settings/profile")
+async def settings_profile(request: Request):
+    form = await request.form()
+    save_profile({k: str(form.get(k, "")).strip() for k in PROFILE_FIELDS})
+    return RedirectResponse("/settings?saved=profile", status_code=303)
+
+
+@app.post("/settings/answers")
+def settings_answer(question: str = Form(...), answer: str = Form(...)):
+    with db.connect() as con:
+        answers.save(con, question, answer)
+    return RedirectResponse("/settings?saved=answer#answers", status_code=303)
+
+
+@app.post("/settings/answers/delete")
+def settings_answer_delete(key: str = Form(...)):
+    with db.connect() as con:
+        answers.delete(con, key)
+    return RedirectResponse("/settings#answers", status_code=303)

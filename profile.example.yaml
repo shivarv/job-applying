@@ -1,0 +1,20 @@
+# Copy to data/profile.yaml (gitignored) or edit it on the Settings page.
+first_name: ""
+last_name: ""
+email: ""
+phone: ""
+city: ""
+state: ""            # full name, e.g. Massachusetts
+country: United States
+linkedin: ""
+github: ""
+website: ""
+school: ""
+degree: ""           # e.g. Master of Science
+major: ""
+graduation: ""       # e.g. Dec 2028
+available: ""        # e.g. May – Aug 2027
+work_authorized_us: "Yes"
+needs_sponsorship: "No"
+# Voluntary demographic questions are always answered with this:
+eeo_answer: "I don't wish to answer"

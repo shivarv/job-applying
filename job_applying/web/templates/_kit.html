@@ -1,0 +1,96 @@
+{% set base = "/jobs/" ~ j.id %}
+<div class="text-sm space-y-3" id="kit">
+  <div class="flex items-center gap-2">
+    <h3 class="font-semibold">Apply kit</h3>
+    {% if j.tier == "B" and ready %}<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">✓ Ready for nightly auto-apply</span>
+    {% elif j.tier == "B" and rows is not none %}<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Needs your answers below before the night run</span>
+    {% elif j.tier == "A" %}<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">You submit this one on {{ j.company }}'s site</span>{% endif %}
+  </div>
+
+  <!-- 1. Resume -->
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="w-28 text-slate-500">1. Resume</span>
+    {% if j.resume_choice %}<a class="underline" href="/files/resume/{{ j.resume_choice }}" target="_blank">{{ j.resume_choice }}</a>
+    {% else %}<span class="text-amber-700">No resume PDF found</span>{% endif %}
+  </div>
+
+  <!-- 2. Cover letter -->
+  <div class="flex flex-wrap items-start gap-2">
+    <span class="w-28 text-slate-500 pt-1">2. Cover letter</span>
+    <div class="flex-1 min-w-64">
+      {% if letter is none %}
+        <span class="text-amber-700">No template at {{ template_path }}</span>
+      {% else %}
+      <form hx-post="{{ base }}/why" hx-target="#kit" hx-swap="outerHTML" class="flex gap-2 items-start">
+        <textarea name="why" rows="2" class="flex-1 border rounded-md px-2 py-1"
+          placeholder="Why {{ j.company }}? One or two sentences in your own words.">{{ j.why_company or "" }}</textarea>
+        <button class="px-3 py-1.5 rounded-md border hover:bg-slate-100">Save</button>
+      </form>
+      {% if j.why_company %}
+        <a class="underline mt-1 inline-block" href="{{ base }}/cover.pdf" target="_blank">Open cover letter PDF</a>
+      {% else %}<span class="text-slate-500">Write the line above to create the letter.</span>{% endif %}
+      <details class="mt-1"><summary class="cursor-pointer text-slate-500">Preview text</summary>
+        <p class="whitespace-pre-line mt-1 text-slate-600">{{ letter }}</p></details>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 3. Questions -->
+  <div class="flex flex-wrap items-start gap-2">
+    <span class="w-28 text-slate-500 pt-1">3. Questions</span>
+    <div class="flex-1 min-w-64">
+    {% if j.tier == "A" %}
+      <p class="text-slate-500 mb-1">Copy into {{ j.company }}'s form:</p>
+      <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1">
+        {% for k, label in [("first_name","First name"),("last_name","Last name"),("email","Email"),("phone","Phone"),("linkedin","LinkedIn"),("github","GitHub"),("school","School"),("degree","Degree"),("major","Major"),("graduation","Graduation"),("available","Available"),("work_authorized_us","Authorized to work in US"),("needs_sponsorship","Needs sponsorship")] %}
+          {% if profile[k] %}<div class="flex gap-2 items-center"><span class="text-slate-500 w-40 shrink-0">{{ label }}</span>
+            <span class="truncate">{{ profile[k] }}</span>
+            <button type="button" class="ml-auto text-xs px-2 py-0.5 border rounded" data-copy="{{ profile[k] }}">Copy</button></div>{% endif %}
+        {% endfor %}
+      </div>
+      {% if bank %}<details class="mt-2"><summary class="cursor-pointer text-slate-500">Saved answers ({{ bank|length }})</summary>
+        {% for a in bank %}<div class="flex gap-2 items-start mt-1"><span class="text-slate-500 flex-1">{{ a.question }}</span>
+          <span class="flex-1">{{ a.answer }}</span>
+          <button type="button" class="text-xs px-2 py-0.5 border rounded" data-copy="{{ a.answer }}">Copy</button></div>{% endfor %}
+      </details>{% endif %}
+      <a href="{{ j.url }}" target="_blank" rel="noopener" class="mt-2 inline-block px-3 py-1.5 rounded-md bg-slate-900 text-white">Open posting & apply ↗</a>
+      <span class="text-slate-500 ml-2">Then press <b>Mark applied</b>.</span>
+    {% elif form_error %}
+      <span class="text-amber-700">{{ form_error }}</span>
+    {% elif rows is none %}
+      <span class="text-slate-500">{{ j.source|capitalize }} forms are read in the browser during the first dry run (next phase). New questions will show up here then.</span>
+    {% else %}
+      <div class="space-y-1.5">
+      {% for r in rows %}
+        <div class="flex flex-wrap gap-2 items-start {% if r.source in ('missing','suggested') and r.required %}bg-amber-50 -mx-1 px-1 rounded{% endif %}">
+          <span class="flex-1 min-w-56 {% if r.required %}font-medium{% else %}text-slate-500{% endif %}">{{ r.label }}{% if r.required %} *{% endif %}</span>
+          {% if r.source in ("profile", "file", "saved") %}
+            <span class="flex-1 min-w-40">{{ r.answer }}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{{ {"profile":"from profile","file":"file","saved":"saved answer"}[r.source] }}</span>
+          {% else %}
+            <form hx-post="{{ base }}/answer" hx-target="#kit" hx-swap="outerHTML" class="flex-1 min-w-40 flex gap-1">
+              <input type="hidden" name="question" value="{{ r.label }}">
+              {% if r.options %}
+              <select name="answer" class="flex-1 border rounded px-1 py-0.5 bg-white">
+                <option value="">— choose —</option>
+                {% for o in r.options %}<option {% if o == r.answer %}selected{% endif %}>{{ o }}</option>{% endfor %}
+              </select>
+              {% elif r.type == "textarea" %}
+              <textarea name="answer" rows="2" class="flex-1 border rounded px-1 py-0.5">{{ r.answer }}</textarea>
+              {% else %}
+              <input name="answer" value="{{ r.answer }}" class="flex-1 border rounded px-1 py-0.5">
+              {% endif %}
+              <button class="text-xs px-2 py-0.5 rounded {% if r.source == 'suggested' %}bg-emerald-600 text-white{% else %}border{% endif %}">
+                {{ "Confirm" if r.source == "suggested" else "Save" }}</button>
+            </form>
+            {% if r.source == "suggested" %}<span class="text-xs px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">suggested</span>{% endif %}
+          {% endif %}
+        </div>
+      {% endfor %}
+      </div>
+      <p class="text-xs text-slate-500 mt-2">Answers you save are reused for the same question on every other form.
+        <button class="underline" hx-post="{{ base }}/refresh-form" hx-target="#kit" hx-swap="outerHTML">Re-read form</button></p>
+    {% endif %}
+    </div>
+  </div>
+</div>
