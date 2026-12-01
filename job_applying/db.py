@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   extra TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE TABLE IF NOT EXISTS answers (
+  key TEXT PRIMARY KEY,          -- normalized question text
+  question TEXT, answer TEXT, updated TEXT
+);
 CREATE TABLE IF NOT EXISTS fetch_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started TEXT, finished TEXT, found INTEGER, new INTEGER, errors TEXT
@@ -40,8 +44,9 @@ def connect():
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
     cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
-    if "role" not in cols:
-        con.execute("ALTER TABLE jobs ADD COLUMN role TEXT")
+    for col in ("role", "why_company", "form_json", "applied_at"):
+        if col not in cols:
+            con.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
     try:
         yield con
         con.commit()
@@ -74,6 +79,8 @@ def set_status(con, job_id: str, status: str):
     if status not in STATUSES:
         raise ValueError(status)
     con.execute("UPDATE jobs SET status=?, status_changed=? WHERE id=?", (status, now(), job_id))
+    if status == "applied":
+        con.execute("UPDATE jobs SET applied_at=? WHERE id=? AND applied_at IS NULL", (now(), job_id))
 
 
 def list_jobs(con, status: str, tier: str | None = None, company: str | None = None,
@@ -94,6 +101,16 @@ def list_jobs(con, status: str, tier: str | None = None, company: str | None = N
     for r in rows:
         r["locations"] = json.loads(r["locations"] or "[]")
     return rows
+
+
+def get_job(con, job_id: str) -> dict | None:
+    r = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not r:
+        return None
+    r = dict(r)
+    r["locations"] = json.loads(r["locations"] or "[]")
+    r["extra"] = json.loads(r["extra"] or "{}")
+    return r
 
 
 def counts(con) -> dict:

@@ -35,12 +35,22 @@
       <button data-act="rejected" class="px-3 py-1.5 rounded-md border hover:bg-slate-100"
               hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"rejected"}' hx-target="{{ target }}" hx-swap="delete swap:200ms">Reject</button>
       {% endif %}
+      {% if j.status == "approved" and j.tier == "A" %}
+      <button class="px-3 py-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-500"
+              hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"applied"}' hx-target="{{ target }}" hx-swap="delete swap:200ms"
+              hx-confirm="Mark as applied? Only do this after you submitted it on {{ j.company }}'s site.">Mark applied</button>
+      {% endif %}
       {% if j.status != "new" %}
       <button class="px-3 py-1.5 rounded-md border hover:bg-slate-100"
               hx-post="/jobs/{{ j.id }}/status" hx-vals='{"status":"new"}' hx-target="{{ target }}" hx-swap="delete swap:200ms">Back to inbox</button>
       {% endif %}
     </div>
   </div>
+  {% if j.status == "approved" %}
+  <div class="mt-3 border-t pt-3" hx-get="/jobs/{{ j.id }}/kit" hx-trigger="load" hx-swap="innerHTML">
+    <span class="text-sm text-slate-400">Loading apply kit…</span>
+  </div>
+  {% endif %}
   {% if j.description %}
   <details class="mt-2 text-sm text-slate-600">
     <summary class="cursor-pointer text-slate-500">Description</summary>

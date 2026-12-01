@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="bg-white rounded-lg border p-4 mb-6">
+  <h2 class="font-semibold mb-1">Profile</h2>
+  <p class="text-sm text-slate-500 mb-3">Used to fill application forms. Saved in <code>data/profile.yaml</code> on this Mac only.
+    {% if saved == "profile" %}<span class="text-emerald-700">Saved ✓</span>{% endif %}</p>
+  <form method="post" action="/settings/profile" class="grid sm:grid-cols-2 gap-3 text-sm">
+    {% for f in fields %}
+    <label class="flex flex-col gap-1"><span class="text-slate-500">{{ f.replace("_", " ")|capitalize }}</span>
+      <input name="{{ f }}" value="{{ profile[f] }}" class="border rounded-md px-2 py-1.5"></label>
+    {% endfor %}
+    <div class="sm:col-span-2"><button class="px-4 py-1.5 rounded-md bg-slate-900 text-white">Save profile</button></div>
+  </form>
+</section>
+
+<section class="bg-white rounded-lg border p-4" id="answers">
+  <h2 class="font-semibold mb-1">Saved answers</h2>
+  <p class="text-sm text-slate-500 mb-3">Reused whenever a form asks the same question.
+    {% if saved == "answer" %}<span class="text-emerald-700">Saved ✓</span>{% endif %}</p>
+  <div class="space-y-2 text-sm">
+    {% for a in bank %}
+    <form method="post" action="/settings/answers" class="flex flex-wrap gap-2 items-start">
+      <input type="hidden" name="question" value="{{ a.question }}">
+      <span class="flex-1 min-w-56">{{ a.question }}</span>
+      <textarea name="answer" rows="1" class="flex-1 min-w-48 border rounded px-2 py-1">{{ a.answer }}</textarea>
+      <button class="px-2 py-1 border rounded">Update</button>
+      <button formaction="/settings/answers/delete" name="key" value="{{ a.key }}" class="px-2 py-1 border rounded text-red-700">Delete</button>
+    </form>
+    {% else %}<p class="text-slate-500">None yet. They get added when you answer questions on an approved job.</p>{% endfor %}
+    <form method="post" action="/settings/answers" class="flex flex-wrap gap-2 items-start border-t pt-3">
+      <input name="question" placeholder="Question" class="flex-1 min-w-56 border rounded px-2 py-1" required>
+      <textarea name="answer" rows="1" placeholder="Answer" class="flex-1 min-w-48 border rounded px-2 py-1" required></textarea>
+      <button class="px-2 py-1 rounded bg-slate-900 text-white">Add</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

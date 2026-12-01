@@ -20,5 +20,12 @@
     </div>
   </header>
   <main class="max-w-5xl mx-auto px-4 py-6">{% block main %}{% endblock %}</main>
+  <script>
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-copy]'); if (!b) return;
+      navigator.clipboard.writeText(b.dataset.copy);
+      const t = b.textContent; b.textContent = 'Copied'; setTimeout(() => b.textContent = t, 900);
+    });
+  </script>
 </body>
 </html>
