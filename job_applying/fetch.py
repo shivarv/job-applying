@@ -37,6 +37,8 @@ def run() -> dict:
     found = new = 0
     errors = {}
     per_source = {}
+    kept_ids: set[str] = set()
+    ok_sources: set[str] = set()
     with db.connect() as con:
         for name, res in results.items():
             if isinstance(res, Exception):
@@ -45,13 +47,19 @@ def run() -> dict:
                 continue
             kept = 0
             for job in res:
+                if not filters.level_ok(job.title):
+                    continue
                 ai, loc = filters.ai_match(job), filters.location_match(job)
                 if not (ai and loc):
                     continue
                 kept += 1
                 found += 1
-                new += db.upsert(con, job, ai, loc)
+                kept_ids.add(job.id)
+                new += db.upsert(con, job, ai, loc, filters.role(job.title))
             per_source[name] = {"interns": len(res), "kept": kept}
+            if res:  # an empty answer may be a temporary block: keep its inbox jobs
+                ok_sources.add(name.lower())
+        removed = db.drop_stale_new(con, kept_ids, ok_sources)
         con.execute("INSERT INTO fetch_runs (started, finished, found, new, errors) VALUES (?,?,?,?,?)",
                     (started, db.now(), found, new, json.dumps(errors)))
-    return {"found": found, "new": new, "errors": errors, "per_source": per_source}
+    return {"found": found, "new": new, "removed": removed, "errors": errors, "per_source": per_source}

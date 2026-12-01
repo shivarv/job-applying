@@ -14,7 +14,12 @@ Keys: `j`/`k` move · `a` approve · `r` reject · `o` open posting.
 
 ## Configure
 - `companies.yaml`: which companies to search (Tier A = FAANG, Tier B = Greenhouse/Lever/Ashby boards).
-- `config.yaml`: intern / AI keywords, Boston-area towns, and `resumes_dir` (default `~/Desktop/resume`).
+- `config.yaml`: intern / AI keywords, Boston-area towns, `resumes_dir` (default `~/Desktop/resume`),
+  your degree level (hides PhD / undergrad / MBA-only roles), skipped title words (hardware, firmware…),
+  and **role types**: each one has title keywords and the resume used for it by default.
+
+Each job gets a role type (ML / Agentic AI, Software engineer, Forward-deployed / Solutions) and the
+matching resume is pre-selected as "(suggested)". Change it per job from the dropdown.
 
 ## Privacy
 This repo is public. Your data stays on your Mac: `data/` (SQLite DB) and your resumes are never committed.

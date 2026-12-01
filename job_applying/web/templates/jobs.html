@@ -11,6 +11,10 @@
     <option value="">All companies</option>
     {% for c in companies %}<option {% if c==company %}selected{% endif %}>{{ c }}</option>{% endfor %}
   </select>
+  <select name="role" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
+    <option value="">All role types</option>
+    {% for r in roles %}<option value="{{ r.key }}" {% if r.key==role %}selected{% endif %}>{{ r.label }}</option>{% endfor %}
+  </select>
   <select name="ai" class="border rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()">
     <option value="">AI in title or description</option>
     <option value="title" {% if ai=="title" %}selected{% endif %}>AI in title only</option>
