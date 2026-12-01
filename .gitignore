@@ -1,0 +1,8 @@
+.env
+data/
+resumes/
+*.db
+__pycache__/
+.venv/
+node_modules/
+screenshots/
