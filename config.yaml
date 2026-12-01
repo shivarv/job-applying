@@ -8,7 +8,7 @@ intern_keywords: [intern, interns, internship, internships, co-op, coop]
 # Matched as whole words; a trailing * means "starts with".
 ai_keywords: [machine learning, ml, ai, artificial intelligence, deep learning, llm, llms,
               large language model, generative, genai, nlp, natural language, computer vision,
-              applied scien*, research scien*, data scien*, reinforcement learning, pytorch, agents]
+              applied scien*, research scien*, reinforcement learning, pytorch, agents]
 
 # For "AI in description" matches, the title must still look technical.
 tech_title_keywords: [engineer*, engineering, software, developer, scien*, research*, data, machine, robotics, quantitative]
@@ -46,7 +46,8 @@ keep_us_any: true    # any other US city (shown after Boston-area and remote job
 resumes_dir: ~/Desktop/resume
 
 # Titles with any of these are skipped (not your target roles).
-exclude_title_keywords: [firmware, embedded, hardware, mechanical, electrical, mba, asic, silicon, analog, rf, vlsi]
+exclude_title_keywords: [firmware, embedded, hardware, mechanical, electrical, mba, asic, silicon, analog, rf, vlsi,
+                         data scien*, data analy*, analytics, analyst*, business intelligence]
 
 # Degree level. Titles meant only for other levels are hidden
 # (unless the title also mentions your level, e.g. "BS/MS/PhD").
@@ -64,7 +65,7 @@ roles:
   - key: agentic-ai
     label: ML / Agentic AI
     resume: shiva-internship-agentic-ai.pdf
-    keywords: [machine learning, ml, ai, artificial intelligence, llm, llms, genai, generative, agent*, applied scien*, research*, nlp, computer vision, deep learning, data scien*]
+    keywords: [machine learning, ml, ai, artificial intelligence, llm, llms, genai, generative, agent*, applied scien*, research*, nlp, computer vision, deep learning]
   - key: swe
     label: Software engineer
     resume: shiva-internship-swe.pdf
