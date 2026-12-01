@@ -6,6 +6,8 @@ from .sources import Job
 
 
 def _word_patterns(words: list[str]) -> re.Pattern:
+    if not words:
+        return re.compile("")
     parts = []
     for w in words:
         w = w.lower().strip()
@@ -21,10 +23,29 @@ class Filters:
         self.intern_re = _word_patterns(cfg["intern_keywords"])
         self.ai_re = _word_patterns(cfg["ai_keywords"])
         self.tech_re = _word_patterns(cfg.get("tech_title_keywords", []))
+        self.exclude_re = _word_patterns(cfg.get("exclude_title_keywords", []))
+        self.other_level_re = _word_patterns(cfg.get("exclude_levels", []))
+        self.my_level_re = _word_patterns(cfg.get("my_level_keywords", []))
+        self.roles = [(r["key"], _word_patterns(r["keywords"])) for r in cfg.get("roles", [])]
+        self.default_role = cfg.get("default_role", "agentic-ai")
         self.boston = [b.lower() for b in cfg["boston_area"]]
 
     def is_intern(self, title: str) -> bool:
         return bool(self.intern_re.search(title))
+
+    def level_ok(self, title: str) -> bool:
+        """False for titles meant only for another degree level (e.g. 'PhD' for a Masters student)."""
+        if self.exclude_re.pattern and self.exclude_re.search(title):
+            return False
+        if not self.other_level_re.pattern or not self.other_level_re.search(title):
+            return True
+        return bool(self.my_level_re.pattern and self.my_level_re.search(title))
+
+    def role(self, title: str) -> str:
+        for key, rx in self.roles:
+            if rx.search(title):
+                return key
+        return self.default_role
 
     def ai_match(self, job: Job) -> str | None:
         """'title' if the title is AI/ML, 'description' if the description mentions it a lot."""

@@ -3,6 +3,7 @@
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-2 text-xs mb-1">
         <span class="font-semibold text-sm text-slate-700">{{ j.company }}</span>
+        <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">{{ j.role_label }}</span>
         {% if j.tier == "A" %}<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">FAANG · you apply</span>
         {% else %}<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">auto-apply</span>{% endif %}
         {% if j.loc_match == "boston" %}<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Boston area</span>
@@ -18,10 +19,12 @@
     </div>
     <div class="flex items-center gap-2 text-sm">
       {% if resumes %}
-      <select name="resume" class="border rounded-md px-2 py-1.5 bg-white max-w-48"
-              hx-post="/jobs/{{ j.id }}/resume" hx-swap="none" title="Resume to use">
-        {% for r in resumes %}<option {% if r == (j.resume or resumes[0]) %}selected{% endif %}>{{ r }}</option>{% endfor %}
-      </select>
+      <label class="flex flex-col text-xs text-slate-500">Resume
+      <select name="resume" class="border rounded-md px-2 py-1 bg-white max-w-56 text-sm text-slate-900"
+              hx-post="/jobs/{{ j.id }}/resume" hx-swap="none">
+        {% for r in resumes %}<option value="{{ r }}" {% if r == j.resume_choice %}selected{% endif %}>
+          {{ r.replace("shiva-internship-", "").replace(".pdf", "") }}{% if r == j.suggested_resume %} (suggested){% endif %}</option>{% endfor %}
+      </select></label>
       {% else %}<span class="text-amber-700">no resumes found</span>{% endif %}
       {% set target = "closest article" %}
       {% if j.status != "approved" %}

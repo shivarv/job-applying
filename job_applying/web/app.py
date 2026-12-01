@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import db
-from ..config import companies, resumes
+from ..config import companies, resumes, settings
 
 app = FastAPI(title="Job Applying")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -27,13 +27,24 @@ def home():
 
 
 @app.get("/jobs", response_class=HTMLResponse)
-def jobs(request: Request, status: str = "new", tier: str = "", company: str = "", ai: str = ""):
+def jobs(request: Request, status: str = "new", tier: str = "", company: str = "", ai: str = "",
+         role: str = ""):
+    cfg = settings()
+    roles = {r["key"]: r for r in cfg.get("roles", [])}
+    files = resumes()
     with db.connect() as con:
-        rows = db.list_jobs(con, status, tier or None, company or None, ai or None)
+        rows = db.list_jobs(con, status, tier or None, company or None, ai or None, role or None)
         all_companies = [r[0] for r in con.execute("SELECT DISTINCT company FROM jobs ORDER BY company")]
+    for r in rows:
+        info = roles.get(r["role"] or cfg.get("default_role"), {})
+        r["role_label"] = info.get("label", "Other")
+        suggested = info.get("resume")
+        r["suggested_resume"] = suggested if suggested in files else (files[0] if files else None)
+        r["resume_choice"] = r["resume"] if r["resume"] in files else r["suggested_resume"]
     return templates.TemplateResponse(request, "jobs.html", _ctx(
-        request, jobs=rows, status=status, tier=tier, company=company, ai=ai,
-        companies=all_companies, manual=companies().get("manual", []), resumes=resumes()))
+        request, jobs=rows, status=status, tier=tier, company=company, ai=ai, role=role,
+        roles=list(roles.values()), companies=all_companies,
+        manual=companies().get("manual", []), resumes=files))
 
 
 @app.post("/jobs/{job_id:path}/status", response_class=HTMLResponse)

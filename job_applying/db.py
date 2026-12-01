@@ -39,6 +39,9 @@ def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
+    if "role" not in cols:
+        con.execute("ALTER TABLE jobs ADD COLUMN role TEXT")
     try:
         yield con
         con.commit()
@@ -46,23 +49,23 @@ def connect():
         con.close()
 
 
-def upsert(con, job: Job, ai_match: str, loc_match: str) -> bool:
+def upsert(con, job: Job, ai_match: str, loc_match: str, role: str) -> bool:
     """Insert or refresh a job. Returns True if it is new. Never touches status/resume."""
     t = now()
     cur = con.execute("SELECT 1 FROM jobs WHERE id=?", (job.id,))
     if cur.fetchone():
         con.execute(
             "UPDATE jobs SET title=?, locations=?, url=?, description=?, posted_at=?, remote=?,"
-            " ai_match=?, loc_match=?, last_seen=? WHERE id=?",
+            " ai_match=?, loc_match=?, role=?, last_seen=? WHERE id=?",
             (job.title, json.dumps(job.locations), job.url, job.description, job.posted_at,
-             int(job.remote), ai_match, loc_match, t, job.id))
+             int(job.remote), ai_match, loc_match, role, t, job.id))
         return False
     con.execute(
         "INSERT INTO jobs (id, source, company, tier, title, locations, url, description, posted_at,"
-        " remote, ai_match, loc_match, first_seen, last_seen, status_changed, extra)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " remote, ai_match, loc_match, role, first_seen, last_seen, status_changed, extra)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (job.id, job.source, job.company, job.tier, job.title, json.dumps(job.locations), job.url,
-         job.description, job.posted_at, int(job.remote), ai_match, loc_match, t, t, t,
+         job.description, job.posted_at, int(job.remote), ai_match, loc_match, role, t, t, t,
          json.dumps(job.extra)))
     return True
 
@@ -74,7 +77,7 @@ def set_status(con, job_id: str, status: str):
 
 
 def list_jobs(con, status: str, tier: str | None = None, company: str | None = None,
-              ai: str | None = None):
+              ai: str | None = None, role: str | None = None):
     q = "SELECT * FROM jobs WHERE status=?"
     args: list = [status]
     if tier:
@@ -83,6 +86,8 @@ def list_jobs(con, status: str, tier: str | None = None, company: str | None = N
         q += " AND company=?"; args.append(company)
     if ai:
         q += " AND ai_match=?"; args.append(ai)
+    if role:
+        q += " AND role=?"; args.append(role)
     q += (" ORDER BY tier, CASE loc_match WHEN 'boston' THEN 0 WHEN 'remote' THEN 1 ELSE 2 END,"
           " CASE ai_match WHEN 'title' THEN 0 ELSE 1 END, posted_at DESC")
     rows = [dict(r) for r in con.execute(q, args)]
@@ -98,3 +103,16 @@ def counts(con) -> dict:
 def last_run(con):
     r = con.execute("SELECT * FROM fetch_runs ORDER BY id DESC LIMIT 1").fetchone()
     return dict(r) if r else None
+
+
+def drop_stale_new(con, kept_ids: set[str], ok_sources: set[str]) -> int:
+    """Remove inbox jobs that no longer match (closed posting or filtered out now).
+    Only for sources that fetched fine this run, and never for jobs you already acted on."""
+    gone = [r["id"] for r in con.execute("SELECT id, source, company FROM jobs WHERE status='new'")
+            if r["id"] not in kept_ids and _source_key(r) in ok_sources]
+    con.executemany("DELETE FROM jobs WHERE id=?", [(i,) for i in gone])
+    return len(gone)
+
+
+def _source_key(r) -> str:
+    return r["source"] if r["source"] in ("google", "amazon", "apple", "netflix") else f'{r["source"]}:{r["company"].lower()}'

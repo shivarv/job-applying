@@ -43,3 +43,29 @@ keep_us_wide: true   # postings listed only as "United States"
 
 # Folder with your resume PDFs (outside the repo, so nothing personal is committed).
 resumes_dir: ~/Desktop/resume
+
+# Titles with any of these are skipped (not your target roles).
+exclude_title_keywords: [firmware, embedded, hardware, mechanical, electrical, mba]
+
+# Degree level. Titles meant only for other levels are hidden
+# (unless the title also mentions your level, e.g. "BS/MS/PhD").
+degree: masters
+exclude_levels: [phd, ph.d, undergrad, undergraduate, mba, bachelor, bachelors]
+my_level_keywords: [masters, master's, ms, m.s, graduate]
+
+# Role types: the first one whose keywords match the title wins.
+# Each role type points to the resume file used for it by default.
+roles:
+  - key: forward-deployed
+    label: Forward-deployed / Solutions
+    resume: shiva-internship-forward-deployed.pdf
+    keywords: [forward deployed, solutions engineer*, solutions architect*, deployment strategist, customer engineer*, sales engineer*, technical consultant]
+  - key: agentic-ai
+    label: ML / Agentic AI
+    resume: shiva-internship-agentic-ai.pdf
+    keywords: [machine learning, ml, ai, artificial intelligence, llm, llms, genai, generative, agent*, applied scien*, research*, nlp, computer vision, deep learning, data scien*]
+  - key: swe
+    label: Software engineer
+    resume: shiva-internship-swe.pdf
+    keywords: [software, developer, sde, swe, engineer*, engineering, backend, frontend, full stack, platform]
+default_role: agentic-ai
