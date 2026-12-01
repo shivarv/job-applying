@@ -10,10 +10,6 @@ import httpx
 from . import db
 from .config import profile
 
-STANDARD = {  # Greenhouse field names filled straight from the profile / chosen files
-    "first_name": "first_name", "last_name": "last_name", "email": "email", "phone": "phone",
-}
-FILE_FIELDS = {"resume", "resume_text", "cover_letter", "cover_letter_text"}
 
 
 def norm(q: str) -> str:
@@ -36,14 +32,57 @@ def delete(con, key: str):
     con.execute("DELETE FROM answers WHERE key=?", (key,))
 
 
+DEMOGRAPHIC = ("gender", "race", "ethnicity", "veteran", "disability", "hispanic", "latino",
+               "sexual orientation", "transgender", "pronoun")
+DECLINE = ("decline", "don't wish", "do not wish", "dont wish", "prefer not", "choose not",
+           "not to disclose", "not wish to answer", "i don't want")
+
+
+def _pick(options: list[str], *words) -> str | None:
+    return next((o for o in options if any(w in o.lower() for w in words)), None)
+
+
+def standard(label: str, name: str, kind: str, options: list[str], prof: dict) -> tuple[str, str] | None:
+    """Answers that come straight from your profile or files. Returns (answer, source)."""
+    l, n = norm(label), (name or "").lower()
+    if kind == "file":
+        if "cover" in l or "cover" in n:
+            return ("cover letter", "file")
+        if any(w in l or w in n for w in ("resume", "cv", "attach")):
+            return ("resume", "file")
+        return None
+    full = f"{prof['first_name']} {prof['last_name']}".strip()
+    if n in ("first_name",) or l in ("first name", "first name preferred", "preferred first name", "legal first name"):
+        return (prof["first_name"], "profile")
+    if n in ("last_name",) or l in ("last name", "legal last name", "surname", "family name"):
+        return (prof["last_name"], "profile")
+    if n in ("name", "_systemfield_name") or l in ("name", "full name", "legal name", "your name"):
+        return (full, "profile")
+    if n in ("email", "_systemfield_email") or l in ("email", "email address", "e mail"):
+        return (prof["email"], "profile")
+    if n == "phone" or l in ("phone", "phone number", "mobile", "mobile phone", "telephone"):
+        return (prof["phone"], "profile")
+    if l == "country" or n == "country":
+        return (prof["country"], "profile")
+    if l in ("location city", "location", "current location", "city", "where are you located") or \
+            n in ("candidate-location", "location", "currentlocation"):
+        return (f"{prof['city']}, {prof['state']}", "profile")
+    if "linkedin" in l or "linkedin" in n:
+        return (prof["linkedin"], "profile")
+    if "github" in l or "github" in n:
+        return (prof["github"], "profile")
+    if any(w in l for w in DEMOGRAPHIC):
+        if options:
+            o = _pick(options, *DECLINE)
+            return (o, "profile") if o else None
+        return None
+    return None
+
+
 def suggest(label: str, options: list[str], prof: dict) -> str | None:
     """A profile-based guess for common questions. Shown to you as 'suggested', never auto-saved."""
     l = norm(label)
     pick = lambda *words: next((o for o in options if any(w in o.lower() for w in words)), None)
-    if "linkedin" in l:
-        return prof["linkedin"]
-    if "github" in l:
-        return prof["github"]
     if l in ("website", "portfolio", "personal website") or "website" in l:
         return prof["website"] or prof["github"]
     if "sponsorship" in l and ("require" in l or "need" in l):
@@ -54,12 +93,18 @@ def suggest(label: str, options: list[str], prof: dict) -> str | None:
         return pick("yes") if prof["work_authorized_us"].lower().startswith("y") else pick("no")
     if ("state" in l and ("reside" in l or "live" in l)) and options:
         return pick(prof["state"].lower())
-    if any(w in l for w in ("gender", "race", "ethnicity", "veteran", "disability", "hispanic", "sexual orientation")):
-        return pick("decline", "don't wish", "do not wish", "prefer not") if options else None
     if "university" in l or "school" in l:
         return prof["school"] if not options else pick(prof["school"].lower())
-    if "graduat" in l and not options:
-        return prof["graduation"]
+    if "graduat" in l:
+        m = re.search(r"([A-Za-z]+)\s+(\d{4})", prof["graduation"])
+        if m and "year" in l:
+            return (pick(m.group(2)) if options else m.group(2))
+        if m and "month" in l:
+            import calendar
+            full = next((n for n in calendar.month_name if n and n.lower().startswith(m.group(1).lower()[:3])), m.group(1))
+            return (pick(full.lower(), m.group(1).lower()) if options else full)
+        if not options:
+            return prof["graduation"]
     return None
 
 
@@ -102,25 +147,28 @@ def load_form(con, job: dict, refresh: bool = False) -> list[dict] | None:
     return qs
 
 
-def resolve(con, form: list[dict], job: dict) -> list[dict]:
-    """For each question: where its answer comes from and whether you still need to answer it."""
+def resolve(con, form: list[dict], job: dict | None = None) -> list[dict]:
+    """For each question: its answer and where it comes from.
+    source: profile | file | saved (all filled automatically) | suggested (needs Confirm) | missing."""
     prof = profile()
     bank = {r["key"]: r["answer"] for r in con.execute("SELECT key, answer FROM answers")}
-    rows = []
+    rows, seen = [], set()
     for q in form:
-        row = dict(q)
-        if q["name"] in STANDARD:
-            row.update(source="profile", answer=prof[STANDARD[q["name"]]])
-        elif q["name"] in FILE_FIELDS:
-            if q["name"].endswith("_text"):
-                continue
-            row.update(source="file", answer="resume" if q["name"] == "resume" else "cover letter")
-        elif norm(q["label"]) in bank:
-            row.update(source="saved", answer=bank[norm(q["label"])])
+        if q["name"] in ("resume_text", "cover_letter_text"):
+            continue
+        kind = "file" if q["type"] == "input_file" else q["type"]
+        row = dict(q, key=norm(q["label"]))
+        if (row["key"], q["name"]) in seen:
+            continue
+        seen.add((row["key"], q["name"]))
+        std = standard(q["label"], q["name"], kind, q.get("options", []), prof)
+        if std and std[0]:
+            row.update(answer=std[0], source=std[1])
+        elif row["key"] in bank:
+            row.update(answer=bank[row["key"]], source="saved")
         else:
-            s = suggest(q["label"], q.get("options", []), prof)
-            row.update(source="suggested" if s else "missing", answer=s or "")
-        row["key"] = norm(q["label"])
+            s_ = suggest(q["label"], q.get("options", []), prof)
+            row.update(source="suggested" if s_ else "missing", answer=s_ or "")
         rows.append(row)
     return rows
 

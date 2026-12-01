@@ -32,6 +32,24 @@ Each approved job shows:
      are confirmed the job shows **Ready for nightly auto-apply**.
    - *FAANG jobs:* your profile and saved answers with **Copy** buttons, a link to apply, and **Mark applied**.
 
+## Dry runs and the nightly job
+For approved **auto-apply** jobs (Greenhouse, Lever, Ashby), a dry run opens the real application form
+in Chrome (a separate, blank browser profile), reads every question, fills what it has answers for,
+uploads the resume, and saves a full-page screenshot. **It never presses Submit.**
+
+- **Dry run now** on a job's apply kit, or `uv run job-applying dry-run <job id> --show` to watch it.
+- New questions from the form show up in the apply kit to answer once.
+- **Runs** tab: every dry run with its screenshot, what it filled, and what still needs you.
+
+The nightly job (`uv run job-applying nightly`) fetches new jobs, then dry-runs up to 15 approved
+auto-apply jobs that aren't "ready" yet, with a random pause between them. Settings are under `apply:` in `config.yaml`.
+
+```bash
+uv run job-applying install-schedule     # run it every night at 1:00 AM (launchd)
+uv run job-applying uninstall-schedule   # stop it
+```
+If the Mac is asleep at 1:00 AM, it runs when the Mac wakes. Log: `data/logs/nightly.log`.
+
 **Settings** holds your profile (`data/profile.yaml`, from `profile.example.yaml`) and all saved answers.
 
 ## Privacy

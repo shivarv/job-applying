@@ -43,3 +43,14 @@ def save_profile(values: dict):
     DATA_DIR.mkdir(exist_ok=True)
     (DATA_DIR / "profile.yaml").write_text(yaml.safe_dump(
         {k: values.get(k, "") for k in PROFILE_FIELDS}, sort_keys=False, allow_unicode=True))
+
+
+def chosen_resume(job: dict) -> str | None:
+    """The resume for a job: your pick, else the role's resume, else the first PDF."""
+    files = resumes()
+    if job.get("resume") in files:
+        return job["resume"]
+    cfg = settings()
+    role = job.get("role") or cfg.get("default_role")
+    suggested = next((r.get("resume") for r in cfg.get("roles", []) if r["key"] == role), None)
+    return suggested if suggested in files else (files[0] if files else None)

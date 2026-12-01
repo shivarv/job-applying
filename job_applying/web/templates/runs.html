@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block main %}
+{% if nightly %}
+<section class="bg-white rounded-lg border p-4 mb-4 text-sm">
+  <h2 class="font-semibold mb-1">Last night</h2>
+  {% set sm = nightly.summary %}
+  <p>{{ nightly.started[:16].replace("T"," ") }} UTC ·
+    {% if sm.fetch %}{{ sm.fetch.new or 0 }} new jobs found{% if sm.fetch.errors %} ({{ sm.fetch.errors|length }} sources failed){% endif %} · {% endif %}
+    {{ sm.runs|length }} forms checked:
+    {{ sm.runs|selectattr("result","equalto","ready")|list|length }} ready,
+    {{ sm.runs|selectattr("result","equalto","needs_answers")|list|length }} need answers,
+    {{ sm.runs|selectattr("result","equalto","failed")|list|length }} failed.</p>
+  <p class="text-slate-500 mt-1">Dry-run mode: nothing was submitted.</p>
+</section>
+{% endif %}
+<div class="space-y-2">
+{% for a in apps %}
+  <article class="bg-white rounded-lg border p-3 text-sm flex flex-wrap gap-3 items-start">
+    {% if a.screenshot %}<a href="/screens/{{ a.screenshot }}" target="_blank" class="shrink-0">
+      <img src="/screens/{{ a.screenshot }}" class="w-28 h-36 object-cover object-top border rounded" loading="lazy" alt="form screenshot"></a>{% endif %}
+    <div class="flex-1 min-w-56">
+      <div class="flex flex-wrap gap-2 items-center">
+        <b>{{ a.company }}</b> <span>{{ a.title }}</span>
+        {% set badge = {"ready":"bg-emerald-100 text-emerald-800","needs_answers":"bg-amber-100 text-amber-800","failed":"bg-red-100 text-red-800","submitted":"bg-indigo-100 text-indigo-800"}[a.result] %}
+        <span class="px-1.5 py-0.5 rounded {{ badge }}">{{ a.result.replace("_"," ") }}</span>
+        <span class="text-slate-500">{{ a.mode.replace("_"," ") }} · {{ a.run_at[:16].replace("T"," ") }} UTC</span>
+      </div>
+      <p class="text-slate-600 mt-1">Filled {{ a.details.filled|length }}: {{ a.details.filled|join(", ") }}</p>
+      {% set todo = (a.details.missing or []) + (a.details.suggested or []) %}
+      {% if todo %}<p class="text-amber-800 mt-1">Needs you ({{ todo|length }}): {{ todo|join(" · ") }}</p>{% endif %}
+      {% if a.details.errors %}<p class="text-red-700 mt-1">{{ a.details.errors|join("; ") }}</p>{% endif %}
+      {% if a.details.captcha %}<p class="text-slate-500 mt-1">This form has a CAPTCHA on submit.</p>{% endif %}
+    </div>
+  </article>
+{% else %}
+  <p class="text-slate-500 text-center py-12">No runs yet. Approve an auto-apply job and press <b>Dry run now</b>, or wait for tonight.</p>
+{% endfor %}
+</div>
+{% endblock %}

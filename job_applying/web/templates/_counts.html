@@ -5,5 +5,6 @@
     {{ label }} <span class="opacity-70">{{ counts.get(s, 0) }}</span>
   </a>
   {% endfor %}
+  <a href="/runs" class="px-3 py-1.5 rounded-md {% if status == 'runs' %}bg-indigo-600 text-white{% else %}hover:bg-slate-100{% endif %}">Runs</a>
   <a href="/settings" class="px-3 py-1.5 rounded-md {% if status == 'settings' %}bg-indigo-600 text-white{% else %}hover:bg-slate-100{% endif %}">Settings</a>
 </nav>
